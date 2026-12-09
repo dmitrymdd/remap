@@ -1679,7 +1679,7 @@ def test_suggestion_bar_and_status_sit_in_the_bottom_band(window, app):
 
 
 def test_profiles_geometry_matches_mockup(window, app):
-    """Числа — из Profiles.dc.html, сверены по Profiles@2x.png; координаты окна 900×800."""
+    """Числа — из макета; координаты окна 900×800."""
     from remap.ui.cable_view import _Bundle
     src = NoteMap("From", {35: "Kick: Hit", 34: "Kick: Open", 36: "Kick: Side", 38: "Snare: Center",
                            9: "Hi-Hat: Bell", 20: "Hi-Hat: Shaft", 65: "Hi-Hat: Seq", 116: "Ride: Bow", 117: "Ride: Bell"})
