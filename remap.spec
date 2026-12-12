@@ -1,6 +1,8 @@
 # PyInstaller build of REMAP for Windows, one folder (not onefile).
 # Build: .venv\Scripts\pyinstaller remap.spec --noconfirm
 # Result: dist\REMAP\REMAP.exe (zip the dist\REMAP folder for a GitHub release)
+import os
+import sys
 from importlib.metadata import distribution
 
 
@@ -11,7 +13,8 @@ def dist_license(name):
 
 # license texts go to _internal\licenses\<component>\ (fonts: their OFL files stay in remap\assets\fonts)
 datas = [("src/remap/templates/maps/*.json", "remap/templates/maps"), ("src/remap/assets", "remap/assets"),
-         ("LICENSE", "licenses/REMAP"), (dist_license("mido"), "licenses/mido")]
+         ("LICENSE", "licenses/REMAP"), (dist_license("mido"), "licenses/mido"),
+         (os.path.join(sys.base_prefix, "LICENSE.txt"), "licenses/Python")]
 
 a = Analysis(
     ["tools/launcher.py"],
