@@ -210,6 +210,9 @@ class MapsPage(QWidget):
 
     @property
     def dirty(self) -> bool:
+        """Есть несохранённые правки. Открытое поле имени сначала передаётся в карту: иначе текст, набранный без
+        Enter, не виден ни Ctrl+S, ни вопросу о сохранении при закрытии окна."""
+        self.notes.table.commit_edit()
         return self._dirty
 
     def open(self, ref: MapRef) -> bool:
@@ -270,6 +273,7 @@ class MapsPage(QWidget):
         return False
 
     def save(self) -> bool:
+        self.notes.table.commit_edit()
         if self.current is None or self.current.read_only or self.work is None:
             return False
         errors = [i.message for i in validate_map(self.work) if i.severity == "error"]
@@ -434,7 +438,10 @@ class MapsPage(QWidget):
         ref = MapRef(USER, new_id)
         self.current = None
         self.reload_list(select=ref)
-        self.open(ref)
+        if not self.open(ref):  # файл переименован, но не перечитался: редактор не держит устаревшую копию
+            self.close_map()
+            self.set_status(f'Renamed "{old_name}" to "{name}", but cannot open it.', "error")
+            return
         self.set_status(f'Renamed "{old_name}" to "{name}".', "ok")
 
     def delete(self) -> None:
@@ -454,6 +461,7 @@ class MapsPage(QWidget):
 
     def export(self) -> None:
         """Экспорт всей карты в том виде, как она в редакторе (включая несохранённые правки)."""
+        self.notes.table.commit_edit()
         if self.work is None:
             return
         m = finalize_edit(self.base, self.work)

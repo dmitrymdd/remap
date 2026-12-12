@@ -194,6 +194,9 @@ class MainWindow(QMainWindow):
     def dragEnterEvent(self, event) -> None:
         self.convert_page.drag_enter(event)
 
+    def dragMoveEvent(self, event) -> None:
+        self.convert_page.drag_move(event)
+
     def dragLeaveEvent(self, event) -> None:
         self.convert_page.drag_leave()
 

@@ -114,7 +114,12 @@ def test_convert_strip_shows_maps_of_the_profile(window, storage):
     combo = convert.profile_combo
     assert [combo.itemData(i) for i in range(combo.count())] == sorted([LEGACY_ID, pid], key=str.casefold)
     combo.setCurrentIndex(combo.findData(LEGACY_ID))
-    assert (convert.source_field.value, convert.target_field.value) == ("no map", "no map")
+    assert (convert.source_field.value, convert.target_field.value) == ("no source map", "no target map")
+    convert.toggle_direction()  # у профиля без карт направление всё равно видно: стороны меняются местами
+    assert (convert.source_field.value, convert.target_field.value) == ("no target map", "no source map")
+    assert "reverse" in convert.direction_btn.toolTip()
+    convert.toggle_direction()
+    assert "Now: source → target" in convert.direction_btn.toolTip()
     combo.setCurrentIndex(combo.findData(pid))
     assert (convert.source_field.value, convert.target_field.value) == ("EZdrummer 3", "Superior Drummer 3")
     assert "Kit" in combo.toolTip() and "Superior Drummer 3" in convert.target_field.toolTip()
@@ -2717,3 +2722,41 @@ def test_column_view_scroll_exists_before_first_rebuild(app):
     assert view._scroll == 0
     view.end()
     assert view.verticalScrollBar().value() == 0
+
+
+# --- ошибки открытия и переименования ---
+
+def test_failed_open_shows_the_profile_that_stays_open(window, storage):
+    page = window.profiles_page
+    a = new_profile(page, "A")
+    page.save()
+    b = new_profile(page, "B")
+    page.save()
+    page.select(a)
+    assert page.current == a
+    (storage.profiles_dir / f"{b}.json").write_text("{ broken", encoding="utf-8")
+    page.select(b)  # не открылся: открыт и показан прежний профиль, а не «B» с данными «A»
+    assert page.current == a and page.combo.currentData(ID_ROLE) == a
+    assert page.answers["errors"] and "Cannot open the profile" in page.answers["errors"][-1]
+
+
+def test_rename_that_cannot_be_reopened_closes_the_editor(window, storage, monkeypatch):
+    page = window.profiles_page
+    pid = new_profile(page, "Kit")
+    page.save()
+    page.answers["text"] = ["Kit 2"]
+    real_load = storage.load_profile
+    monkeypatch.setattr(storage, "load_profile",
+                        lambda i: (_ for _ in ()).throw(PermissionError(13, "locked")) if i == "Kit 2" else real_load(i))
+    page.rename()
+    assert page.current is None and page.work is None
+    assert page.status.state() == "error" and "cannot open" in page.status.text()
+    assert (storage.profiles_dir / "Kit 2.json").is_file() and not (storage.profiles_dir / f"{pid}.json").exists()
+
+
+def test_map_with_errors_cannot_be_embedded(window, storage):
+    page = window.profiles_page
+    new_profile(page, "Kit", source=None, target=None)
+    storage.save_map(NoteMap("Bad", {35: "Kick", 36: "Kick"}, primary={35, 36}))  # такое бывает только после ручной правки
+    assert not page.choose_map("source", MapRef(USER, "Bad"))
+    assert page.work.source_map is None and "several Write to" in page.answers["errors"][-1]

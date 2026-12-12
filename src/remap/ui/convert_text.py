@@ -4,6 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from ..core import ConversionReport, FileResult, OutputConflict
+from ..core.profile import FORWARD, RemapProfile
 
 MIDI_EXTS = {".mid", ".midi"}
 
@@ -24,6 +25,21 @@ def expand_midi_paths(paths: list[Path]) -> list[Path]:
         elif is_midi(p):
             files.append(p)
     return files
+
+
+def side_summaries(profile: RemapProfile, direction: str) -> tuple[str, str]:
+    """Поля SOURCE / TARGET: карты направления. Нет карты — какой стороны профиля её нет («no target map» в поле
+    SOURCE — обратное направление): так направление видно и у профиля без карт, где иначе оба поля одинаковы."""
+    q = profile.oriented(direction)
+    sides = ("source", "target") if direction == FORWARD else ("target", "source")
+    source, target = (m.name if m is not None else f"no {side} map"
+                      for m, side in zip((q.source_map, q.target_map), sides, strict=True))
+    return source, target
+
+
+def direction_title(direction: str) -> str:
+    """Заголовок подсказки «⇄»: текущее направление словами (цветом направления не различаем)."""
+    return "Now: source → target" if direction == FORWARD else "Now: reverse, target → source"
 
 
 def plural(n: int, word: str) -> str:
