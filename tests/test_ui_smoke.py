@@ -355,3 +355,31 @@ def test_report_summary_hides_zero_parts_except_hits():
     assert report_summary(empty) == "0 hits"
     moved = ConversionReport(notes={36: NoteResult(src=36, count=52, action="map", dst=35, origin="profile")})
     assert report_summary(moved) == "52 hits · 52 moved"
+
+
+def test_drop_is_accepted_only_as_copy(window, tmp_path):
+    # Shift в Проводнике предлагает перемещение: подтверди его REMAP, источник мог бы удалить исходный файл
+    from PySide6.QtCore import QPointF
+    from PySide6.QtGui import QDragEnterEvent, QDropEvent
+    (a,) = _files(tmp_path, "a.mid")
+    mime = QMimeData()
+    mime.setUrls([QUrl.fromLocalFile(str(a))])
+    both = Qt.DropAction.CopyAction | Qt.DropAction.MoveAction
+    none = Qt.MouseButton.NoButton
+    enter = QDragEnterEvent(QPointF(5, 5), both, mime, none, Qt.KeyboardModifier.ShiftModifier)
+    enter.setDropAction(Qt.DropAction.MoveAction)
+    window.convert_page.drag_enter(enter)
+    assert enter.isAccepted() and enter.dropAction() == Qt.DropAction.CopyAction
+    drop = QDropEvent(QPointF(5, 5), both, mime, none, Qt.KeyboardModifier.ShiftModifier)
+    drop.setDropAction(Qt.DropAction.MoveAction)
+    assert window.convert_page.drop_files(drop)
+    assert drop.isAccepted() and drop.dropAction() == Qt.DropAction.CopyAction
+    move_only = QDropEvent(QPointF(5, 5), Qt.DropAction.MoveAction, mime, none, Qt.KeyboardModifier.NoModifier)
+    assert not window.convert_page.drop_files(move_only) and not move_only.isAccepted()
+
+
+def test_paste_with_empty_clipboard(window):
+    assert midi_paths_from_mime(None) == []
+    QApplication.clipboard().clear()
+    window.convert_page.paste_file()
+    assert window.convert_page.status.state() == "error"

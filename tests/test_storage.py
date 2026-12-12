@@ -269,3 +269,52 @@ def test_lists_ignore_stray_tmp_files(st):
     (st.profiles_dir / '.p.abc123.tmp').write_bytes(b'{partial')
     assert [e.id for e in st.list_maps()[0]] == ['m'] and st.list_maps()[1] == []
     assert [e.id for e in st.list_profiles()[0]] == ['p'] and st.list_profiles()[1] == []
+
+
+@pytest.mark.parametrize('name', ['CONIN$', 'conout$', 'COM¹', 'lpt³.txt'])
+def test_sanitize_id_escapes_all_windows_device_names(name):
+    assert sanitize_id(name).startswith('_')
+
+
+def test_legacy_txt_with_other_case_is_hidden_by_json(st):
+    st.save_map(NoteMap('Kit', {36: 'Kick'}))
+    (st.maps_dir / 'kit.txt').write_text('# MIDI note/CC name map\n36 Old kick\n', encoding='utf-8')
+    entries, issues = st.list_maps()
+    assert [e.id for e in entries] == ['Kit'] and issues == []
+
+
+def test_save_map_succeeds_when_old_txt_cannot_be_removed(st, monkeypatch):
+    from pathlib import Path
+    st.maps_dir.mkdir(parents=True)
+    legacy = st.maps_dir / 'Kit.txt'
+    legacy.write_text('# MIDI note/CC name map\n36 Kick\n', encoding='utf-8')
+    real_unlink = Path.unlink
+
+    def locked(self, *a, **kw):
+        if self == legacy:
+            raise PermissionError(13, 'locked by another program', str(self))
+        return real_unlink(self, *a, **kw)
+
+    monkeypatch.setattr(Path, 'unlink', locked)
+    assert st.save_map(NoteMap('Kit', {36: 'Kick 2'}), map_id='Kit', overwrite=True) == 'Kit'
+    assert st.load_map('Kit')[0].names == {36: 'Kick 2'}  # .json сохранён и читается первым
+    assert st.legacy_map_file('Kit') is None
+
+
+def test_deeply_nested_json_is_listed_as_unreadable(st):
+    st.save_map(NoteMap('Good', {36: 'Kick'}))
+    (st.maps_dir / 'Deep.json').write_text('[' * 100_000 + ']' * 100_000, encoding='utf-8')
+    st.profiles_dir.mkdir(parents=True)
+    (st.profiles_dir / 'Deep.json').write_text('[' * 100_000 + ']' * 100_000, encoding='utf-8')
+    entries, issues = st.list_maps()
+    assert [e.id for e in entries] == ['Good'] and [i.path.name for i in issues] == ['Deep.json']
+    entries, issues = st.list_profiles()
+    assert entries == [] and [i.path.name for i in issues] == ['Deep.json']
+
+
+def test_map_file_in_profiles_folder_is_not_a_profile(st):
+    st.save_map(NoteMap('Kit', {36: 'Kick'}))
+    st.profiles_dir.mkdir(parents=True)
+    (st.profiles_dir / 'Kit.json').write_bytes((st.maps_dir / 'Kit.json').read_bytes())
+    entries, issues = st.list_profiles()
+    assert entries == [] and 'note map, not a profile' in issues[0].message

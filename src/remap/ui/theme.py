@@ -183,7 +183,7 @@ LABEL_FILES = ("BarlowCondensed-Medium.ttf", "BarlowCondensed-SemiBold.ttf")
 MONO_FAMILY = "Martian Mono"  # реальные имена выставляет load_fonts()
 LABEL_FAMILY = "Barlow Condensed"
 # Ось wdth Martian Mono (75–112.5). В макете корень — `font-stretch: 75%`, но UA-стиль `<button>`/`<input>` сбрасывает
-# её в 100 %: текст внутри кнопок и полей ввода шире, текст в span/div — уже (таблица — `Claude outputs/redesign-3b-glass/report.md`)
+# её в 100 %: текст внутри кнопок и полей ввода шире, текст в span/div — уже
 WDTH_TEXT = 75.0
 WDTH_BUTTON = 100.0
 LABEL_SPACING = 0.13  # межбуквенный интервал подписей по умолчанию, в em
@@ -265,7 +265,7 @@ MATCH_FONT, MATCH_SPACING, MATCH_H, MATCH_PAD = 9, 0.04, 24, 8
 MATCH_BG: RGBA = (110, 190, 140, 0.06)
 MATCH_RADIUS = 4
 
-# --- Обучение (Profiles.dc.html): затемнение с вырезами, кольцо вокруг выреза, плашка шага ---
+# --- Обучение: затемнение с вырезами, кольцо вокруг выреза, плашка шага ---
 HELP_GAP = 16  # от лица «?» до лица первой вкладки
 TUT_DIM: RGBA = (3, 4, 5, 0.7)  # #030405, fill-opacity .7; вырез — скруглённый прямоугольник без затемнения
 TUT_RING_OUT, TUT_RING_WIDTH = 2, 1.5  # кольцо на 2 px шире выреза (радиус + 2), рамка 1.5 px акцентом внутрь
@@ -291,7 +291,7 @@ TUT_DOT_PAST, TUT_DOT_FUTURE = "#6B7379", "#0B0C0D"  # текущая — ACCENT
 TUT_DOT_FUTURE_SHADOW = {"dy": 1, "blur": 1, "alpha": 0.8}  # inset 0 1px 1px rgba(0,0,0,.8)
 TUT_DOT_GLOW = {"dy": 0, "blur": 4, "alpha": 1.0, "rgb": (98, 214, 154)}  # текущая: 0 0 4px ACCENT
 
-# --- About: слой поверх корпуса (Convert.dc.html, showAbout) ---
+# --- About: слой поверх корпуса ---
 ABOUT_DIM: RGBA = (4, 5, 6, 0.62)  # затемнение корпуса
 ABOUT_W, ABOUT_RADIUS = 480, 14  # плашка: ширина с рамкой 1 px KEY_BORDER
 ABOUT_PAD_TOP, ABOUT_PAD_X, ABOUT_PAD_BOTTOM = 22, 24, 24  # padding 22px 24px 24px

@@ -267,6 +267,8 @@ def map_body_from_dict(data: Any, what: str = "map") -> NoteMap:
         check_note(int(key), f"{what}.names")
         if not isinstance(label, str):
             raise ValueError(f"'{what}': name of note {key} must be a string")
+        if int(key) in names:  # «36» и «036» — одна нота: молча оставить одно из имён нельзя
+            raise ValueError(f"'{what}': note {int(key)} is listed twice")
         names[int(key)] = label
     primary = data.get("primary", [])  # нет в старых профилях
     if not isinstance(primary, list):
@@ -315,11 +317,25 @@ def map_from_dict(data: Any) -> NoteMap:
 
 
 def map_from_json(text: str) -> NoteMap:
+    return map_from_dict(load_json(text, MapFormatError, "map"))
+
+
+def _no_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in out:  # json.loads молча оставил бы последнее значение
+            raise ValueError(f"key {key!r} appears twice")
+        out[key] = value
+    return out
+
+
+def load_json(text: str, error: type[ValueError], what: str) -> Any:
+    """json.loads для файлов карт и профилей: повтор ключа в объекте — ошибка; любая ошибка разбора (в т.ч.
+    RecursionError у слишком глубокой вложенности) — error (наследник ValueError), его ловят списки хранилища."""
     try:
-        data = json.loads(text)
-    except json.JSONDecodeError as e:
-        raise MapFormatError(f"map file is not valid JSON: {e}") from e
-    return map_from_dict(data)
+        return json.loads(text, object_pairs_hook=_no_duplicate_keys)
+    except (ValueError, RecursionError) as e:  # JSONDecodeError — тоже ValueError
+        raise error(f"{what} file is not valid JSON: {e}") from e
 
 
 def _meta_from_dict(data: Any) -> MapMeta:

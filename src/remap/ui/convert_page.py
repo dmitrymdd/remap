@@ -24,9 +24,11 @@ from . import theme
 from .convert_input import InputScreen
 from .convert_output import OutputScreen, file_mime
 from .convert_strip import ConvertStrip
-from .convert_text import batch_summary, expand_midi_paths, is_midi, plural, result_details
+from .convert_text import (
+    batch_summary, direction_title, expand_midi_paths, is_midi, plural, result_details, side_summaries,
+)
 from .keys import GO, Key
-from .profiles_text import SWAP_TIP, map_summary
+from .profiles_text import SWAP_TIP
 from .split import SplitRow
 from .status_strip import StatusStrip
 from .strip import section_width
@@ -43,8 +45,11 @@ ADD_FILES = "Add .mid files to convert: drop them on the window, click the drop 
 CONVERT_TIP = "Convert (Enter)"
 
 
-def midi_paths_from_mime(mime: QMimeData) -> list[Path]:
-    """Локальные .mid/.midi (и содержимое папок) из mime-данных (DnD или буфер обмена); иначе — пути в тексте."""
+def midi_paths_from_mime(mime: QMimeData | None) -> list[Path]:
+    """Локальные .mid/.midi (и содержимое папок) из mime-данных (DnD или буфер обмена); иначе — пути в тексте.
+    None — пустой буфер обмена (clipboard().mimeData() бывает None)."""
+    if mime is None:
+        return []
     paths = [Path(u.toLocalFile()) for u in mime.urls() if u.isLocalFile()]
     if not paths and mime.hasText():
         paths = [Path(line.strip().strip('"')) for line in mime.text().splitlines() if line.strip()]
@@ -125,7 +130,6 @@ class ConvertPage(QWidget):
         self.profile_combo.currentIndexChanged.connect(self._on_profile_changed)
         self.source_field, self.target_field = self.strip.source_field, self.strip.target_field
         self.direction_btn = self.strip.direction_btn
-        self.direction_btn.setToolTip(tip(SWAP_TIP))
         self.direction_btn.clicked.connect(lambda _=False: self.toggle_direction())
         self._show_direction()
         self.output_btn = self.strip.output_btn
@@ -252,9 +256,8 @@ class ConvertPage(QWidget):
             try:
                 stored = self.storage.load_profile(profile_id)
                 self._profile_stamp = stored.to_json()
-                profile = stored.oriented(self.direction)
-                source, target = map_summary(profile.source_map), map_summary(profile.target_map)
-                no_target = profile.target_map is None
+                source, target = side_summaries(stored, self.direction)
+                no_target = stored.oriented(self.direction).target_map is None
             except (OSError, ValueError) as e:
                 self.set_status(f"Cannot read the profile: {e}", "error")
         for field, value in ((self.source_field, source), (self.target_field, target)):
@@ -267,6 +270,7 @@ class ConvertPage(QWidget):
 
     def _show_direction(self) -> None:
         self.direction_btn.setProperty("dir", self.direction)  # в ← — тот же вид; карты меняются местами в полях
+        self.direction_btn.setToolTip(tip(SWAP_TIP, direction_title(self.direction)))
 
     def toggle_direction(self) -> None:
         """«⇄»: прямое или обратное направление конвертации (запоминается в ui.ini)."""
@@ -446,10 +450,27 @@ class ConvertPage(QWidget):
 
     # --- DnD внутрь окна (события передаёт окно) ---
 
+    @staticmethod
+    def _accept_copy(event) -> bool:
+        """Принять перетаскивание только как копирование. acceptProposedAction() подтвердил бы предложенное
+        источником перемещение (Shift в Проводнике), и источник мог бы удалить исходный файл: REMAP же только
+        запоминает путь. Копирование источник не предлагает — не принимаем."""
+        if not event.possibleActions() & Qt.DropAction.CopyAction:
+            event.ignore()
+            return False
+        event.setDropAction(Qt.DropAction.CopyAction)
+        event.accept()
+        return True
+
     def drag_enter(self, event) -> None:
-        if event.source() is None and midi_paths_from_mime(event.mimeData()):  # свой результат не принимаем
-            event.acceptProposedAction()
+        if (event.source() is None and midi_paths_from_mime(event.mimeData())  # свой результат не принимаем
+                and self._accept_copy(event)):
             self.input.set_active(True)
+
+    def drag_move(self, event) -> None:
+        """Каждое движение над окном: снова только копирование (иначе Qt вернёт предложенное действие)."""
+        if event.source() is None:
+            self._accept_copy(event)
 
     def drag_leave(self) -> None:
         self.input.set_active(False)
@@ -459,7 +480,8 @@ class ConvertPage(QWidget):
         self.input.set_active(False)
         files = midi_paths_from_mime(event.mimeData())
         if files:
-            event.acceptProposedAction()
+            if not self._accept_copy(event):  # источник разрешает только перемещение — файл не трогаем
+                return False
             self._accept_files(files)
             return True
         self.set_status("Drop .mid or .midi files, or a folder with them.", "error")

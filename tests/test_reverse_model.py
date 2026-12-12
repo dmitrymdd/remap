@@ -2,7 +2,7 @@
 кодом), случайные последовательности правок в обе стороны с инвариантами, регрессии найденных багов.
 
 Хранилище только временное. Копии профилей лежат в tests/fixtures; tests/fixtures/reverse_golden.json снят со старой
-модели скриптом Claude outputs/redesign-4-1-model/make_golden.py и руками не правится.
+модели и руками не правится.
 """
 import copy
 import hashlib

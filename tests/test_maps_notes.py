@@ -1,4 +1,4 @@
-"""Экран нот вкладки Maps: геометрия по макету (Maps.dc.html), выделение как в Проводнике, Delete, Esc, Ctrl+A."""
+"""Экран нот вкладки Maps: геометрия по макету, выделение как в Проводнике, Delete, Esc, Ctrl+A."""
 import pytest
 from PySide6.QtCore import QEvent, QPoint, QRect, Qt
 from PySide6.QtGui import QKeyEvent

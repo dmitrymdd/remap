@@ -554,3 +554,66 @@ def test_import_with_issues_can_be_discarded(window, storage, tmp_path):
     assert [e.id for e in storage.list_maps()[0]] == ["Before"]
     assert page.current == MapRef(USER, "Before") and MapRef(USER, "Imported") not in page.list.refs()
     assert page.status.text() == "Import discarded."
+
+
+def _type_name_without_enter(window, page, app, note, text):
+    from PySide6.QtWidgets import QLineEdit
+    window.resize(*theme.WINDOW_SIZE)
+    window.show()
+    app.processEvents()
+    view = page.notes.table
+    idx = page.proxy.mapFromSource(page.model.note_index(note, COL_NAME))
+    view.setCurrentIndex(idx)
+    view.edit(idx)
+    app.processEvents()
+    editor = view.findChild(QLineEdit)
+    editor.setText(text)
+    assert page.work.names[note] != text  # текст пока только в поле
+
+
+def test_ctrl_s_saves_name_typed_without_enter(window, storage, app):
+    storage.save_map(NoteMap("Kit", {36: "Kick", 38: "Snare"}))
+    page = window.maps_page
+    page.reload_list()
+    page.select(MapRef(USER, "Kit"))
+    _type_name_without_enter(window, page, app, 38, "Edited")
+    page._save_if_dirty()  # Ctrl+S
+    assert storage.load_map("Kit")[0].names[38] == "Edited"
+
+
+def test_closing_window_asks_about_name_typed_without_enter(window, storage, app):
+    storage.save_map(NoteMap("Kit", {36: "Kick", 38: "Snare"}))
+    page = window.maps_page
+    page.reload_list()
+    page.select(MapRef(USER, "Kit"))
+    _type_name_without_enter(window, page, app, 38, "Edited")
+    page.answers["save_changes"] = "cancel"
+    assert not window.close()
+    assert page.work.names[38] == "Edited"
+
+
+def test_rename_that_cannot_be_reopened_closes_the_map(window, storage, monkeypatch):
+    storage.save_map(NoteMap("Kit", {36: "Kick"}))
+    page = window.maps_page
+    page.reload_list()
+    page.select(MapRef(USER, "Kit"))
+    page.answers["text"] = ["After"]
+    real_load = storage.load_map
+    monkeypatch.setattr(storage, "load_map",
+                        lambda i: (_ for _ in ()).throw(PermissionError(13, "locked")) if i == "After" else real_load(i))
+    page.rename()
+    assert page.current is None and page.work is None and page.status.state() == "error"
+
+
+def test_missing_templates_do_not_stop_the_app(app, storage, monkeypatch, tmp_path):
+    from remap import templates
+    (tmp_path / "bad").mkdir()
+    (tmp_path / "bad" / "Broken.json").write_text("{", encoding="utf-8")
+    shutil.copy(Path(templates.__file__).parent / "maps" / "General MIDI.json", tmp_path / "bad")
+    monkeypatch.setattr(templates, "_MAPS", tmp_path / "bad")
+    assert [i for i, _ in templates.list_map_templates()] == ["General MIDI"]
+    monkeypatch.setattr(templates, "_MAPS", tmp_path / "missing")
+    assert templates.list_map_templates() == []
+    w = MainWindow(storage)
+    assert w.maps_page.list.refs() == []
+    w.close()

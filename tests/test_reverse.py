@@ -298,3 +298,24 @@ def test_validate_profile_reverse_names_profile_maps():
     p2 = prof({38: Rule.keep()}, src, NoteMap("T", {38: "Tom"}))
     (issue,) = [i for i in validate_profile(p2) if i.code == KEEP_DIFFERENT]
     assert issue.message == 'note 38 is kept, but it is "Snare" in the source map and "Tom" in the target map'
+
+
+def test_removing_alias_group_in_reverse_keeps_both_notes_removed():
+    # 10 → 42; 44 — алиас той же «Hat»: в ← обе ноты идут на 10 одним кабелем. Сняли его целиком — обе ноты ручные
+    # (None), как если бы их сняли по одной: новый прямой кабель 11 → 44 не возвращает 44 в ← сам
+    src = NoteMap('S', {10: 'A', 11: 'B'})
+    tgt = NoteMap('T', {42: 'Hat', 44: 'Hat'})
+    p = prof({10: M(42)}, src, tgt)
+    assert p.effective_reverse() == {42: M(10), 44: M(10)}
+    together = with_reverse_edit(p, {})
+    one_by_one = with_reverse_edit(with_reverse_edit(p, {42: M(10)}), {})
+    assert together.reverse_overrides == one_by_one.reverse_overrides == {42: None, 44: None}
+    together.rules[11] = M(44)
+    assert together.effective_reverse() == {}
+
+
+def test_removing_a_reverse_only_cable_still_returns_the_note_to_automatic():
+    tgt = NoteMap('T', {42: 'Hat', 50: 'Tom'})
+    p = with_reverse_edit(prof({10: M(42)}, None, tgt), {42: M(10), 50: M(7)})
+    assert p.reverse_overrides == {50: M(7)}
+    assert with_reverse_edit(p, {42: M(10)}).reverse_overrides == {}

@@ -85,3 +85,20 @@ def test_unknown_error_falls_back_to_short_reason():
 def test_technical_details_type_and_text():
     assert technical_details(EOFError()) == "EOFError"
     assert technical_details(ValueError("bad byte")) == "ValueError: bad byte"
+
+
+def test_output_replace_error_is_about_the_result(tmp_path):
+    from remap.core.errors import OUTPUT_NO_ACCESS
+    src, dst = tmp_path / "beat.mid", tmp_path / "beat_remapped.mid"
+    tmp = tmp_path / ".beat_remapped.abc123.tmp"
+    # os.replace(временный, результат) на Windows: filename — временный файл, filename2 — результат
+    assert describe_error(PermissionError(13, "Access is denied", str(tmp), None, str(dst)), src, dst) == OUTPUT_NO_ACCESS
+    assert describe_error(PermissionError(13, "Access is denied", str(tmp)), src, dst) == OUTPUT_NO_ACCESS
+    assert describe_error(PermissionError(13, "Access is denied", str(src)), src, dst) == NO_ACCESS
+
+
+def test_missing_output_folder_while_creating_temp_file(tmp_path):
+    src = tmp_path / "beat.mid"
+    dst = tmp_path / "gone" / "beat_remapped.mid"
+    err = FileNotFoundError(2, "No such file", str(dst.parent / ".beat_remapped.xyz.tmp"))
+    assert describe_error(err, src, dst) == OUTPUT_FOLDER_MISSING

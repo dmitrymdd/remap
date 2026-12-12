@@ -1,7 +1,7 @@
 r"""Генерирует встроенные шаблоны карт src/remap/templates/maps/*.json из samples/maps/*.txt.
 
 Запуск (из корня репозитория): .venv\Scripts\python tools\build_map_templates.py
-Метаданные — только по фактам из CLAUDE.md. Флаги primary не ставятся: исходных данных для них нет.
+Метаданные (источник, статус) — только по проверенным данным из самих программ. Флаги primary не ставятся: исходных данных для них нет.
 tests/test_templates.py проверяет, что файлы шаблонов совпадают с результатом этого скрипта.
 """
 from __future__ import annotations

@@ -40,7 +40,7 @@ from PySide6.QtWidgets import (
 from ..core.notemap import NoteMap, duplicate_map
 from ..core.profile import (
     FORWARD, REVERSE, RemapProfile, Rule, assign_plan, assign_to_articulation, connect_same_numbers,
-    match_by_number, missing_rules, with_reverse_edit, with_write_to,
+    map_errors, match_by_number, missing_rules, with_reverse_edit, with_write_to,
 )
 from ..core.suggest import apply_suggested, plan_suggestions, suggestion_targets
 from ..storage import Storage
@@ -406,10 +406,9 @@ class ProfilesPage(QWidget):
         profile_id = self.combo.itemData(index, ID_ROLE) if index >= 0 else None
         if profile_id is None or profile_id == self.current:
             return
-        if not self.maybe_leave():
-            self._show_current()
+        if not self.maybe_leave() or not self.open(profile_id):
+            self._show_current()  # остался прежний профиль: комбо показывает его, а не тот, что не открылся
             return
-        self.open(profile_id)
 
     def select(self, profile_id: str) -> None:
         """Выбрать и открыть профиль (с вопросом о несохранённых правках)."""
@@ -576,7 +575,8 @@ class ProfilesPage(QWidget):
     @_undoable
     def save(self) -> bool:
         """Сохранить. Ноты исходной карты без правила: диалог — по умолчанию удаляются (delete), отмеченные
-        остаются на своих номерах (явный keep). Конвертация спрашивает только о нотах вне исходной карты."""
+        остаются на своих номерах (явный keep). Ноты файла вне исходной карты конвертация пока оставляет на месте без
+        вопроса (вопрос перед конвертацией запланирован: analyze() / convert(overrides=) в ядре)."""
         if self.work is None or self.current is None:
             return False
         out = copy.deepcopy(self.work)
@@ -709,7 +709,8 @@ class ProfilesPage(QWidget):
         try:
             entries, _ = self.storage.list_maps()
         except OSError:
-            entries = []
+            menu.addAction("Cannot read the maps folder").setEnabled(False)  # не «нет карт»: карты могут быть на месте
+            return
         for e in entries:
             menu.addAction(e.name, lambda i=e.id: self.choose_map(side, MapRef(USER, i)))
         if not entries:
@@ -727,6 +728,10 @@ class ProfilesPage(QWidget):
                 m = load_map_template(ref.id) if ref.read_only else self.storage.load_map(ref.id)[0]
             except (OSError, ValueError, KeyError) as e:
                 self.show_error(f"Cannot open the map:\n\n{e}")
+                return False
+            errors = map_errors(m)
+            if errors:  # такую карту профиль потом не прочитал бы (Write to неоднозначен)
+                self.show_error("The map has errors and cannot be used in a profile:\n\n" + "\n".join(errors))
                 return False
             m = duplicate_map(m, m.name, from_template=ref.read_only)  # meta копируется, source сохраняется
         what = "source" if side == SOURCE else "target"
@@ -961,9 +966,15 @@ class ProfilesPage(QWidget):
             return
         self.current = None
         self.reload_list(select=new_id)
-        self.open(new_id)
+        opened = self.open(new_id)
+        if not opened:  # файл переименован, но не перечитался: редактор не держит устаревшую копию
+            self.close_profile()
+            self._show_current()
         self.profiles_changed.emit()
-        self.set_status(f'Renamed "{old_name}" to "{name}".', "ok")
+        if opened:
+            self.set_status(f'Renamed "{old_name}" to "{name}".', "ok")
+        else:
+            self.set_status(f'Renamed "{old_name}" to "{name}", but cannot open it.', "error")
 
     def delete(self) -> None:
         if self.current is None:

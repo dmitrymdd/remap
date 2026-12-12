@@ -27,7 +27,9 @@ PROFILE_EXT = ".json"
 MAX_ID_LEN = 100
 
 _INVALID_CHARS = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
-_RESERVED = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))}
+# имена устройств Windows (и с расширением): цифры 1–9 и надстрочные ¹ ² ³, CONIN$ / CONOUT$ — как os.path.isreserved()
+_RESERVED = {"CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$",
+             *(f"{dev}{d}" for dev in ("COM", "LPT") for d in "123456789¹²³")}
 
 
 def default_root() -> Path:
@@ -80,7 +82,7 @@ class Storage:
     def list_maps(self) -> tuple[list[Entry], list[StorageIssue]]:
         entries, issues = [], []
         json_files = _files(self.maps_dir, MAP_EXT)
-        json_ids = {p.stem for p in json_files}
+        json_ids = {p.stem.casefold() for p in json_files}  # Windows: «kit.txt» — та же карта, что «Kit.json»
         for path in json_files:
             try:
                 m = map_from_json(path.read_text(encoding="utf-8-sig"))
@@ -89,7 +91,7 @@ class Storage:
                 continue
             entries.append(Entry(path.stem, m.name, path))
         for path in _files(self.maps_dir, LEGACY_MAP_EXT):
-            if path.stem in json_ids:
+            if path.stem.casefold() in json_ids:
                 continue
             try:
                 m, _ = load_notenames(path)
@@ -126,7 +128,9 @@ class Storage:
             raise FileExistsError(f"file already exists: {legacy}")
         _atomic_write(path, map_to_json(m).encode("utf-8"), overwrite)
         if legacy.is_file():  # карта перенесена в JSON — старый .txt больше не нужен
-            legacy.unlink()
+            # карта уже сохранена, а .txt скрыт за .json: не удалился (занят другой программой) — не ошибка
+            with contextlib.suppress(OSError):
+                legacy.unlink()
         return map_id
 
     def rename_map(self, map_id: str, m: NoteMap) -> str:

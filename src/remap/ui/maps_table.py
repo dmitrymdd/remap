@@ -11,8 +11,8 @@ from PySide6.QtCore import (
 )
 from PySide6.QtGui import QColor, QFont, QKeySequence, QPainter, QPainterPath, QPalette
 from PySide6.QtWidgets import (
-    QAbstractItemView, QHBoxLayout, QHeaderView, QLineEdit, QSizePolicy, QStyledItemDelegate, QTableView,
-    QToolTip, QWidget,
+    QAbstractItemDelegate, QAbstractItemView, QHBoxLayout, QHeaderView, QLineEdit, QSizePolicy, QStyledItemDelegate,
+    QTableView, QToolTip, QWidget,
 )
 
 from ..core.notemap import NoteMap, articulations, normalize_name, set_note_name
@@ -424,6 +424,15 @@ class NotesView(QTableView):
     def clear_selection(self) -> None:
         self.selection.clear()
         self._selection_done()
+
+    def commit_edit(self) -> None:
+        """Открытая правка имени — в карту, как по Enter. Текст поля попадает в модель только по Enter или потере
+        фокуса, поэтому перед проверкой правок, сохранением и закрытием окна его нужно передать явно."""
+        index = self.delegate.edit_index
+        editor = self.indexWidget(QModelIndex(index)) if index is not None and index.isValid() else None
+        if editor is not None:
+            self.commitData(editor)
+            self.closeEditor(editor, QAbstractItemDelegate.EndEditHint.NoHint)
 
     def select_note(self, note: int, ctrl: bool = False, shift: bool = False) -> None:
         """Как щелчок по строке ноты с модификаторами (нота должна быть видна)."""

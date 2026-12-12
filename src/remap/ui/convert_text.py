@@ -4,6 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from ..core import ConversionReport, FileResult, OutputConflict
+from ..core.profile import FORWARD, RemapProfile
 
 MIDI_EXTS = {".mid", ".midi"}
 
@@ -24,6 +25,21 @@ def expand_midi_paths(paths: list[Path]) -> list[Path]:
         elif is_midi(p):
             files.append(p)
     return files
+
+
+def side_summaries(profile: RemapProfile, direction: str) -> tuple[str, str]:
+    """Поля SOURCE / TARGET: карты направления. Нет карты — какой стороны профиля её нет («no target map» в поле
+    SOURCE — обратное направление): так направление видно и у профиля без карт, где иначе оба поля одинаковы."""
+    q = profile.oriented(direction)
+    sides = ("source", "target") if direction == FORWARD else ("target", "source")
+    source, target = (m.name if m is not None else f"no {side} map"
+                      for m, side in zip((q.source_map, q.target_map), sides, strict=True))
+    return source, target
+
+
+def direction_title(direction: str) -> str:
+    """Заголовок подсказки «⇄»: текущее направление словами (цветом направления не различаем)."""
+    return "Now: source → target" if direction == FORWARD else "Now: reverse, target → source"
 
 
 def plural(n: int, word: str) -> str:
@@ -47,8 +63,12 @@ def format_report(report: ConversionReport) -> str:
     lines.append(f"Merged duplicates (many-to-one, same tick): {plural(report.merged, 'hit')}, "
                  f"{report.merged_note_offs} note_off")
     lines.append(f"Overlaps of one target note on different ticks: {report.overlaps}")
-    if report.orphan_note_offs:
-        lines.append(f"note_off without note_on (kept): {report.orphan_note_offs}")
+    kept_orphans = report.orphan_note_offs - report.orphan_note_offs_removed
+    if kept_orphans:
+        lines.append(f"note_off without note_on (kept): {kept_orphans}")
+    if report.orphan_note_offs_removed:
+        lines.append("note_off without note_on that would cut another sounding note (removed): "
+                     f"{report.orphan_note_offs_removed}")
     if report.warnings:
         lines.append("")
         lines.append("Warnings:")

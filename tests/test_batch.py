@@ -180,3 +180,16 @@ def test_batch_errors_are_the_shared_conflicts(tmp_path):
     predicted = output_conflicts(sources, tmp_path / "out")
     result = convert_batch(sources, profile, output_dir=tmp_path / "out")
     assert [f.error for f in result.files] == [c.message if c else None for c in predicted]
+
+
+@pytest.mark.skipif(os.name != "nt", reason="точка соединения (junction) — только Windows")
+def test_conflict_found_through_another_path_to_the_same_folder(tmp_path):
+    import _winapi
+    real = tmp_path / "real"
+    real.mkdir()
+    link = tmp_path / "link"
+    _winapi.CreateJunction(str(real), str(link))
+    first, second = real / "beat.mid", link / "beat_remapped.mid"
+    conflicts = output_conflicts([first, second])
+    # результат первого файла — это второй исходник, пусть и под другим путём: его нельзя перезаписать
+    assert conflicts[0] is not None and conflicts[0].overwrites_source and conflicts[1] is None
