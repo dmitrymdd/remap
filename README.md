@@ -84,4 +84,5 @@ the result is in `dist\REMAP`.
 
 REMAP is free software under the [GNU GPL v3 or later](LICENSE). It uses Qt for Python (PySide6, LGPL-3.0)
 and [mido](https://github.com/mido/mido) (MIT). The bundled fonts, Barlow Condensed and Martian Mono,
-are under the SIL Open Font License; their license files are in `src/remap/assets/fonts`.
+are under the SIL Open Font License; their license files are in `src/remap/assets/fonts`. The
+Windows build includes these license texts in `_internal\licenses` and `_internal\remap\assets\fonts`.

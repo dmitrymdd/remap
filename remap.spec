@@ -14,7 +14,8 @@ def dist_license(name):
 # license texts go to _internal\licenses\<component>\ (fonts: their OFL files stay in remap\assets\fonts)
 datas = [("src/remap/templates/maps/*.json", "remap/templates/maps"), ("src/remap/assets", "remap/assets"),
          ("LICENSE", "licenses/REMAP"), (dist_license("mido"), "licenses/mido"),
-         (os.path.join(sys.base_prefix, "LICENSE.txt"), "licenses/Python")]
+         (os.path.join(sys.base_prefix, "LICENSE.txt"), "licenses/Python"),
+         ("licenses/LGPL-3.0.txt", "licenses/PySide6")]  # Qt for Python: LGPL-3.0 (text from gnu.org)
 
 a = Analysis(
     ["tools/launcher.py"],
