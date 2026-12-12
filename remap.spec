@@ -1,7 +1,17 @@
 # PyInstaller build of REMAP for Windows, one folder (not onefile).
 # Build: .venv\Scripts\pyinstaller remap.spec --noconfirm
 # Result: dist\REMAP\REMAP.exe (zip the dist\REMAP folder for a GitHub release)
-datas = [("src/remap/templates/maps/*.json", "remap/templates/maps"), ("src/remap/assets", "remap/assets")]
+from importlib.metadata import distribution
+
+
+def dist_license(name):
+    """License file of an installed package (shipped next to its binaries in the build)."""
+    return next(str(f.locate()) for f in distribution(name).files if f.name.upper().startswith("LICENSE"))
+
+
+# license texts go to _internal\licenses\<component>\ (fonts: their OFL files stay in remap\assets\fonts)
+datas = [("src/remap/templates/maps/*.json", "remap/templates/maps"), ("src/remap/assets", "remap/assets"),
+         ("LICENSE", "licenses/REMAP"), (dist_license("mido"), "licenses/mido")]
 
 a = Analysis(
     ["tools/launcher.py"],
@@ -11,10 +21,12 @@ a = Analysis(
     noarchive=False,
 )
 
-# Qt parts the app does not use: software OpenGL, networking, TLS, SVG, Qt translations.
-UNUSED = ("opengl32sw.dll", "Qt6Network", "QtNetwork", "Qt6Svg", "libcrypto", "libssl",
+# Qt parts the app does not use: software OpenGL, networking, TLS, SVG, Qt translations; the TUIO touch plugin
+# (it needs Qt6Network). Python's _ssl and _hashlib go with libssl / libcrypto: the app imports neither ssl nor
+# hashlib, and hashlib would fall back to its built-in hashes anyway.
+UNUSED = ("opengl32sw.dll", "Qt6Network", "QtNetwork", "Qt6Svg", "libcrypto", "libssl", "_ssl.pyd", "_hashlib.pyd",
           "plugins/tls", "plugins/networkinformation", "plugins/imageformats/qsvg", "plugins/iconengines",
-          "PySide6/translations")
+          "plugins/generic/qtuiotouchplugin", "PySide6/translations")
 
 
 def used(entry):

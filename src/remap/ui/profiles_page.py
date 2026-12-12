@@ -575,7 +575,8 @@ class ProfilesPage(QWidget):
     @_undoable
     def save(self) -> bool:
         """Сохранить. Ноты исходной карты без правила: диалог — по умолчанию удаляются (delete), отмеченные
-        остаются на своих номерах (явный keep). Конвертация спрашивает только о нотах вне исходной карты."""
+        остаются на своих номерах (явный keep). Ноты файла вне исходной карты конвертация пока оставляет на месте без
+        вопроса (вопрос перед конвертацией запланирован: analyze() / convert(overrides=) в ядре)."""
         if self.work is None or self.current is None:
             return False
         out = copy.deepcopy(self.work)

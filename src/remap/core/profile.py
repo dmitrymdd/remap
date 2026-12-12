@@ -422,8 +422,8 @@ def validate_profile(p: RemapProfile, direction: str = FORWARD) -> list[ProfileI
 def with_explicit_keeps(p: RemapProfile) -> RemapProfile:
     """Новый профиль: каждой ноте исходной карты без правила — явный keep (входной профиль не меняется).
 
-    При сохранении профиля так фиксируется решение «оставить на месте», и конвертация спрашивает
-    только о нотах, которых нет в исходной карте. Без исходной карты — просто копия."""
+    Так фиксируется решение «оставить на месте» (UI пока не вызывает; ядро запланированного вопроса о нотах вне
+    профиля перед конвертацией). Без исходной карты — просто копия."""
     out = copy.deepcopy(p)
     if out.source_map is not None:
         for n in out.source_map.names:
@@ -571,7 +571,8 @@ def match_by_number(p: RemapProfile) -> tuple[RemapProfile, list[int]]:
 def legacy_profile() -> RemapProfile:
     """Схема GM → SD3 из первой версии программы: NOTE_MAP + явное удаление всех остальных нот.
 
-    Это ручная схема пользователя, а НЕ встроенный шаблон (не данные плагина) — только для кода и тестов.
+    Это ручная схема пользователя, а НЕ встроенный шаблон (не данные плагина): Storage.seed_profiles() сохраняет её
+    обычным профилем при первом запуске, тесты сверяют с ней первую версию конвертера.
     """
     rules = {n: Rule.map_to(NOTE_MAP[n]) if n in NOTE_MAP else Rule.delete() for n in range(128)}
     return RemapProfile(name="GM → SD3 (legacy)", rules=rules)

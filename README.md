@@ -4,8 +4,8 @@ REMAP renumbers the notes in a drum MIDI file so it plays correctly in a differe
 
 A drum part exported from Guitar Pro or downloaded from the internet is usually written for
 General MIDI or for one specific plugin. Load it into Superior Drummer or EZdrummer and the hi-hat
-turns into a tom. REMAP moves every note to where your plugin expects it. Timing, velocities,
-tempo and all other events stay exactly as they were.
+turns into a tom. REMAP moves every note to where your plugin expects it. Timing, tempo and all
+other events stay as they were (see [Good to know](#good-to-know) for the few exceptions).
 
 Windows only for now.
 
@@ -31,10 +31,21 @@ the usual case for plugin articulations. A profile works both ways, so a GM → 
 converts SD3 parts back to GM.
 
 **Maps.** A map is a list of note names for one plugin or program. Built-in maps cover General
-MIDI, Guitar Pro 8, Superior Drummer 3 and EZdrummer 3. You can make your own, or import and
-export REAPER note name files (`.txt`).
+MIDI, Guitar Pro 8, Superior Drummer 3 and the EZdrummer 3 library as loaded in Superior Drummer 3.
+You can make your own, or import and export REAPER note name files (`.txt`).
 
 MIDI files do not say which layout they use, so you always choose the profile yourself.
+
+## Good to know
+
+- REMAP remaps every track and MIDI channel of a file with the same profile, so use drum-only
+  MIDI files. A file with notes in several tracks or channels gets a warning.
+- Notes without a rule in the profile keep their number. A profile can also delete notes.
+- Hits that land on the same target note at the same tick (on one track and channel) become one
+  hit with the highest velocity.
+- An existing `<name>_remapped.mid` is overwritten.
+- A file with a SysEx message split into parts is not converted: REMAP reports an error instead of
+  changing that data.
 
 ## Shortcuts on the Convert tab
 
@@ -71,6 +82,6 @@ the result is in `dist\REMAP`.
 
 ## License
 
-REMAP is free software under the [GNU GPL v3](LICENSE). It uses Qt for Python (PySide6, LGPL-3.0)
+REMAP is free software under the [GNU GPL v3 or later](LICENSE). It uses Qt for Python (PySide6, LGPL-3.0)
 and [mido](https://github.com/mido/mido) (MIT). The bundled fonts, Barlow Condensed and Martian Mono,
 are under the SIL Open Font License; their license files are in `src/remap/assets/fonts`.

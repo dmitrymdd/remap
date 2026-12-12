@@ -26,7 +26,7 @@ from .tips import tip
 DESCRIPTION = ("Converts drum MIDI parts between note layouts — Guitar Pro, General MIDI, Superior Drummer, "
                "EZdrummer and your own maps.")
 HANDLE, AUTHOR = "dmitry.mdd", "Dmitry Mysyakov"
-LICENSE = ("© 2026 Dmitry Mysyakov · GPL-3.0 · no warranty",
+LICENSE = ("© 2026 Dmitry Mysyakov · GPL-3.0-or-later · no warranty",
            "Uses Qt / PySide6 (LGPL-3.0) · fonts: SIL OFL 1.1")
 COPIED = "Copied"
 

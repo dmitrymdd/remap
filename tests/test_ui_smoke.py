@@ -366,7 +366,7 @@ def test_drop_is_accepted_only_as_copy(window, tmp_path):
     mime.setUrls([QUrl.fromLocalFile(str(a))])
     both = Qt.DropAction.CopyAction | Qt.DropAction.MoveAction
     none = Qt.MouseButton.NoButton
-    enter = QDragEnterEvent(QPointF(5, 5).toPoint(), both, mime, none, Qt.KeyboardModifier.ShiftModifier)
+    enter = QDragEnterEvent(QPointF(5, 5), both, mime, none, Qt.KeyboardModifier.ShiftModifier)
     enter.setDropAction(Qt.DropAction.MoveAction)
     window.convert_page.drag_enter(enter)
     assert enter.isAccepted() and enter.dropAction() == Qt.DropAction.CopyAction

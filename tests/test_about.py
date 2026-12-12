@@ -112,7 +112,7 @@ def test_about_contents(window):
         ("Discord", "dmitry.mdd", ""),
         ("Email", "dmitrymdd@gmail.com", "mailto:dmitrymdd@gmail.com"),
     ]
-    assert " ".join(plate.license.lines).startswith("© 2026 Dmitry Mysyakov · GPL-3.0 · no warranty")
+    assert " ".join(plate.license.lines).startswith("© 2026 Dmitry Mysyakov · GPL-3.0-or-later · no warranty")
     assert "LGPL-3.0" in " ".join(plate.license.lines) and "SIL OFL 1.1" in " ".join(plate.license.lines)
     assert len(plate.license.lines) == 2  # обе строки помещаются по ширине экрана
     assert plate.face_rect().width() == theme.ABOUT_W
