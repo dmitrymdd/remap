@@ -11,6 +11,7 @@ from typing import Literal
 import mido
 
 from .fileio import atomic_write_bytes
+from .midiread import UnsupportedMidiError, read_midi
 from .profile import (
     FORWARD, KEEP_DIFFERENT, KEEP_NOT_IN_TARGET, Action, RemapProfile, Rule, check_note, keep_issue,
 )
@@ -79,7 +80,9 @@ class ConversionReport:
     merged_note_offs: int = 0  # note_off слитых групп, кроме самого позднего
     deleted: int = 0           # note_on, удалённых правилом delete
     overlaps: int = 0          # перекрытия одной целевой ноты на разных тиках (не трогаем, только считаем)
-    orphan_note_offs: int = 0  # note_off без предшествующего note_on (ремапятся и проходят как есть)
+    orphan_note_offs: int = 0  # note_off без предшествующего note_on (ремапятся и проходят как есть, кроме ниже)
+    # из них удалены: после ремапа такая note_off попала бы на звучащую ноту другого источника и оборвала бы её
+    orphan_note_offs_removed: int = 0
     unresolved_kept: list[int] = field(default_factory=list)  # ноты без правила, оставленные на месте
     # события: нотные записаны / удалены (правилом или слиянием), прочие записаны
     stats: dict[str, int] = field(default_factory=lambda: {'mapped': 0, 'removed': 0, 'other': 0})
@@ -124,7 +127,7 @@ def _scan(midi: mido.MidiFile) -> Analysis:
 def analyze(src_path: str | Path, profile: RemapProfile, direction: str = FORWARD) -> Analysis:
     """direction — FORWARD или REVERSE (профиль в обратную сторону, RemapProfile.reversed())."""
     profile = profile.oriented(direction)
-    a = _scan(mido.MidiFile(str(src_path)))
+    a = _scan(read_midi(src_path))
     a.unresolved = [n for n in a.note_counts if n not in profile.rules]
     return a
 
@@ -184,6 +187,9 @@ def _decide(track: mido.MidiTrack, rule_for: Callable[[int], Rule], report: Conv
                 sounding[tgt_key] -= 1
             else:
                 report.orphan_note_offs += 1
+                if sounding[tgt_key]:  # в исходнике она ничего не отпускала — и в результате не должна
+                    out[-1] = None
+                    report.orphan_note_offs_removed += 1
     return out, groups
 
 
@@ -221,7 +227,14 @@ def _rebuild(track: mido.MidiTrack, out: list, stats: dict[str, int]) -> mido.Mi
             new_track[-1].time += carry
         else:
             new_track.append(mido.MetaMessage('end_of_track', time=carry))
+    # время удалённых событий складывается: сумма может не влезть в delta time (mido записал бы 5 байт)
+    if any(m.time > MAX_DELTA for m in new_track):
+        raise UnsupportedMidiError(DELTA_TOO_LONG)
     return new_track
+
+
+MAX_DELTA = 0x0FFFFFFF  # наибольший delta time стандартного MIDI-файла (4 байта переменной длины)
+DELTA_TOO_LONG = "A pause in the result would be longer than a MIDI file allows"
 
 
 NO_TARGET_MAP_NOTE = "The profile has no target map, so target notes were not checked."
@@ -281,7 +294,7 @@ def convert(src: str | Path, dst: str | Path, profile: RemapProfile,
         if not isinstance(rule, Rule):
             raise TypeError(f"override for note {n} must be a Rule, got {type(rule).__name__}")
 
-    midi = mido.MidiFile(str(src))
+    midi = read_midi(src)
     scan = _scan(midi)
     report = ConversionReport()
     rules: dict[int, Rule] = {}

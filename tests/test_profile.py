@@ -98,3 +98,22 @@ def test_unknown_format_version(version):
 def test_bad_profiles_raise_format_error(text):
     with pytest.raises(ProfileFormatError):
         RemapProfile.from_json(text)
+
+
+def test_profile_with_broken_embedded_map_is_refused():
+    data = RemapProfile('P', source_map=NoteMap('Kit', {35: 'Kick', 36: 'Kick'}),
+                        rules={35: Rule.map_to(42), 36: Rule.map_to(42)}).to_dict()
+    data['source_map']['primary'] = [35, 36]  # две Write to у одной артикуляции — только ручная правка файла
+    with pytest.raises(ProfileFormatError, match='several Write to'):
+        RemapProfile.from_dict(data)
+    data['source_map']['primary'] = [35, 99]
+    with pytest.raises(ProfileFormatError, match='not in the map'):
+        RemapProfile.from_dict(data)
+    data['source_map']['primary'] = [35]
+    assert RemapProfile.from_dict(data).source_map.primary == {35}
+
+
+def test_profile_with_repeated_json_key_is_refused():
+    text = RemapProfile('P', rules={36: Rule.map_to(38)}).to_json().replace('"name": "P",', '"name": "P", "name": "Q",')
+    with pytest.raises(ProfileFormatError, match='appears twice'):
+        RemapProfile.from_json(text)

@@ -4,6 +4,8 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+from .midiread import UnsupportedMidiError
+
 DAMAGED = "The file is damaged or truncated"
 NOT_MIDI = "Not a MIDI file"
 UNSUPPORTED_TYPE = "Unsupported MIDI file type (only types 0, 1 and 2)"
@@ -16,8 +18,9 @@ REASON_MAX = 80
 
 
 def path_key(path) -> str:
-    """Ключ сравнения путей: абсолютный, без различия регистра на Windows (один файл — один ключ)."""
-    return os.path.normcase(os.path.abspath(path))
+    """Ключ сравнения путей: один файл — один ключ. realpath раскрывает ссылки и точки соединения (junction), короткие
+    имена 8.3 и префикс длинного пути у существующей части пути; normcase — регистр на Windows."""
+    return os.path.normcase(os.path.realpath(path))
 
 
 def _same(a, b: Path | None) -> bool:
@@ -25,8 +28,22 @@ def _same(a, b: Path | None) -> bool:
         return False
     try:
         return path_key(a) == path_key(b)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OSError):
         return False
+
+
+def _is_output(name, dst: Path | None) -> bool:
+    """Путь из исключения относится к записи результата: сам результат, его папка или временный файл записи
+    (`.<имя>.<случайное>.tmp` рядом с ним — см. atomic_write_bytes)."""
+    if name is None or dst is None:
+        return False
+    if _same(name, dst) or _same(name, dst.parent):
+        return True
+    try:
+        p = Path(name)
+    except TypeError:
+        return False
+    return p.name.startswith(f".{dst.stem}.") and p.name.endswith(".tmp") and _same(p.parent, dst.parent)
 
 
 def technical_details(exc: BaseException) -> str:
@@ -43,8 +60,11 @@ def describe_error(exc: BaseException, src: Path | None = None, dst: Path | None
     с первой строкой текста исключения (или его типом)."""
     text = str(exc).strip()
     lower = text.casefold()
+    if isinstance(exc, UnsupportedMidiError):
+        return text
     if isinstance(exc, OSError) and exc.filename is not None:
-        output = _same(exc.filename, dst) or (dst is not None and _same(exc.filename, dst.parent))
+        # os.replace(временный, результат): filename — временный файл, filename2 — сам результат
+        output = _is_output(exc.filename, dst) or _is_output(exc.filename2, dst)
         if isinstance(exc, FileNotFoundError):
             return OUTPUT_FOLDER_MISSING if output else NOT_FOUND
         if isinstance(exc, (PermissionError, IsADirectoryError)):

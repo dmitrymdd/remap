@@ -8,7 +8,8 @@ from typing import Any, Literal
 
 from .legacy_map import NOTE_MAP
 from .notemap import (
-    NoteMap, articulations, check_note, map_body_from_dict, map_body_to_dict, normalize_name, primary_note,
+    MAP_KIND, NoteMap, articulations, check_note, load_json, map_body_from_dict, map_body_to_dict, normalize_name,
+    primary_note, validate_map,
 )
 
 FORMAT_VERSION = 3               # пишется всегда
@@ -131,6 +132,8 @@ class RemapProfile:
             raise ProfileFormatError("a profile must be a JSON object")
         if "format" not in data:
             raise ProfileFormatError("no 'format' field: this is not a REMAP profile")
+        if data.get("kind") == MAP_KIND:  # у карты тоже есть «format» и «name», а «rules» необязательно
+            raise ProfileFormatError("this is a REMAP note map, not a profile")
         version = data["format"]
         if isinstance(version, bool) or version not in READ_VERSIONS:
             supported = ", ".join(map(str, READ_VERSIONS))
@@ -148,6 +151,7 @@ class RemapProfile:
                 target_map=_map_from_dict(data.get("target_map"), "target_map"),
                 rules=rules,
             )
+            _check_maps(p)
             if version >= 3:
                 p.reverse_overrides = _overrides_from_manual(data.get("reverse_manual", []), stored or {})
             elif stored is not None:
@@ -160,11 +164,7 @@ class RemapProfile:
 
     @classmethod
     def from_json(cls, text: str) -> RemapProfile:
-        try:
-            data = json.loads(text)
-        except json.JSONDecodeError as e:
-            raise ProfileFormatError(f"profile file is not valid JSON: {e}") from e
-        return cls.from_dict(data)
+        return cls.from_dict(load_json(text, ProfileFormatError, "profile"))
 
 
 def _rules_to_list(rules: dict[int, Rule]) -> list[dict[str, Any]]:
@@ -216,6 +216,19 @@ def _overrides_from_saved(p: RemapProfile, stored: dict[int, Rule]) -> dict[int,
         if not differ:
             return overrides
         overrides.update(differ)
+
+
+def map_errors(m: NoteMap | None) -> list[str]:
+    """Ошибки карты для профиля (validate_map, без предупреждений): с ними Write to неоднозначен."""
+    return [] if m is None else [i.message for i in validate_map(m) if i.severity == "error"]
+
+
+def _check_maps(p: RemapProfile) -> None:
+    """Встроенные карты профиля без ошибок validate_map: программа таких не пишет, это ручная правка файла."""
+    for what, m in (("source_map", p.source_map), ("target_map", p.target_map)):
+        errors = map_errors(m)
+        if errors:
+            raise ValueError(f"'{what}': " + "; ".join(errors))
 
 
 def _map_to_dict(m: NoteMap | None) -> dict[str, Any] | None:
@@ -311,7 +324,12 @@ def with_reverse_edit(p: RemapProfile, rules: dict[int, Rule], source_map: NoteM
     changed = sorted(n for n in set(old) | set(rules) if old.get(n) != rules.get(n))
     for n in changed:
         out.reverse_overrides[n] = rules.get(n)
+    derived = derive_reverse(out)
     for n in changed:
+        if rules.get(n) is None and n in derived:
+            # снят вычисленный кабель — нота остаётся ручной (None). Проверка ниже этого не видит, если в той же правке
+            # сняли и донора алиаса: без донора алиасу копировать нечего, и он выглядел бы «снятым сам по себе»
+            continue
         others = {k: v for k, v in out.reverse_overrides.items() if k != n}
         if _reverse_rules(out, others).get(n) == rules.get(n):
             out.reverse_overrides = others

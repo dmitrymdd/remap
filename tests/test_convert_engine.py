@@ -292,3 +292,12 @@ def test_multi_channel_warning(tmp_path):
     assert len(report.warnings) == 1 and 'channels: 1, 10' in report.warnings[0]
     report, _ = run(tmp_path, [(0, on(36, ch=9)), (10, on(36, ch=9))], p)
     assert report.warnings == []
+
+
+def test_orphan_note_off_that_would_cut_another_note_is_removed(tmp_path):
+    # 36 и 38 идут на 42; лишняя note_off 38 в исходнике ничего не отпускает, а после ремапа оборвала бы 36 → 42
+    report, track = run(tmp_path, [(0, on(36)), (1, off(38)), (11, off(36))],
+                        profile({36: Rule.map_to(42), 38: Rule.map_to(42)}))
+    assert [n[:3] for n in notes_of(track)] == [(0, ON, 42), (11, OFF, 42)]
+    assert report.orphan_note_offs == 1 and report.orphan_note_offs_removed == 1
+    assert sum(m.time for m in track) == 200

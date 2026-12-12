@@ -229,3 +229,11 @@ def test_set_note_name_drops_primary_only_when_articulation_changes():
     m.primary = {40}
     assert set_note_name(m, 40, '') and 40 not in m.names and m.primary == set()  # нота убрана
     assert set_note_name(m, 50, 'Ride') and m.names[50] == 'Ride'  # новая нота
+
+
+@pytest.mark.parametrize('names', ['{"36": "Kick", "036": "Snare"}', '{"36": "Kick", "36": "Snare"}'])
+def test_map_json_with_one_note_twice_is_refused(names):
+    from remap.core.notemap import MapFormatError, map_from_json
+    text = '{"format": 1, "kind": "notemap", "name": "Kit", "names": ' + names + '}'
+    with pytest.raises(MapFormatError, match='twice'):
+        map_from_json(text)

@@ -47,8 +47,12 @@ def format_report(report: ConversionReport) -> str:
     lines.append(f"Merged duplicates (many-to-one, same tick): {plural(report.merged, 'hit')}, "
                  f"{report.merged_note_offs} note_off")
     lines.append(f"Overlaps of one target note on different ticks: {report.overlaps}")
-    if report.orphan_note_offs:
-        lines.append(f"note_off without note_on (kept): {report.orphan_note_offs}")
+    kept_orphans = report.orphan_note_offs - report.orphan_note_offs_removed
+    if kept_orphans:
+        lines.append(f"note_off without note_on (kept): {kept_orphans}")
+    if report.orphan_note_offs_removed:
+        lines.append("note_off without note_on that would cut another sounding note (removed): "
+                     f"{report.orphan_note_offs_removed}")
     if report.warnings:
         lines.append("")
         lines.append("Warnings:")
